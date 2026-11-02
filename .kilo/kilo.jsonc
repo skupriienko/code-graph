@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Kilo-Org/kilocode/main/schemas/kilo.json",
+  "version": "1.0.0",
+  "name": "code-graph",
+  "description": "AST Blast Radius & Dependency Impact Analyzer for AI Agents & Developers",
+  "tools": [
+    {
+      "name": "code-graph",
+      "command": "code-graph",
+      "description": "Pure Python AST blast-radius analyzer. Answers 'What breaks across the repo if I modify function X?' in <10ms."
+    }
+  ],
+  "rules": [
+    ".kilo/rules/code-graph.md"
+  ]
+}
