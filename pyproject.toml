@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "code-graph"
-version = "1.0.0"
+version = "1.1.0"
 description = "AST Blast Radius & Dependency Impact Analyzer for AI Agents & Developers"
 readme = "README.md"
 authors = [

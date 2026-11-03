@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with secondary CalVer release tracking (`YYYY.MM.DD.N`).
 
+## [1.1.0] - 2026-11-03 (CalVer: 2026.11.03.1)
+
+### Changed
+- Complete OOP engine refactoring with typed dataclasses (`SymbolLocation`, `SymbolUsage`, `ImpactResult`).
+- Added concise `impact()` method alongside backward-compatible `blast_radius()`.
+- Optimized relative path resolution and symlink boundary recursion protection.
+- Passed full test suite and stress tests under 1,000 functions in <0.4s.
+
 ## [1.0.0] - 2026-11-02 (CalVer: 2026.11.02.1)
 
 ### Added
