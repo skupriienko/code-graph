@@ -12,3 +12,12 @@ htmlcov/
 *.db
 *.db-journal
 *.db-wal
+
+# Verification & Build Artifacts
+.hypothesis/
+coverage.xml
+mutants/
+.mutmut-cache
+rust/target/
+*.sqlite
+*.sqlite3

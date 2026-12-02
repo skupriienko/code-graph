@@ -5,12 +5,12 @@ from __future__ import annotations
 import ast
 from collections import defaultdict
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
 
-class SymbolKind(StrEnum):
+class SymbolKind(str, Enum):
     """Classification of code symbols."""
 
     FUNCTION = "FunctionDef"
@@ -66,6 +66,90 @@ class ImpactResult:
         }
 
 
+class _GraphVisitor(ast.NodeVisitor):
+    """Recursive AST visitor maintaining a lexical function scope stack."""
+
+    def __init__(
+        self,
+        rel_path: str,
+        definitions: dict[str, list[SymbolLocation]],
+        usages: dict[str, list[SymbolUsage]],
+        imports: dict[str, set[str]],
+        callers: dict[str, set[str]],
+    ) -> None:
+        self.rel_path = rel_path
+        self.definitions = definitions
+        self.usages = usages
+        self.imports = imports
+        self.callers = callers
+        self.func_stack: list[str] = []
+
+    def _record_usage(self, name: str, lineno: int) -> None:
+        self.usages[name].append(SymbolUsage(file=self.rel_path, line=lineno))
+        if self.func_stack:
+            enclosing = self.func_stack[-1]
+            if name != enclosing:
+                self.callers[name].add(enclosing)
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self.definitions[node.name].append(
+            SymbolLocation(
+                file=self.rel_path,
+                line=node.lineno,
+                kind=SymbolKind.FUNCTION.value,
+            )
+        )
+        self.func_stack.append(node.name)
+        try:
+            self.generic_visit(node)
+        finally:
+            self.func_stack.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self.definitions[node.name].append(
+            SymbolLocation(
+                file=self.rel_path,
+                line=node.lineno,
+                kind=SymbolKind.ASYNC_FUNCTION.value,
+            )
+        )
+        self.func_stack.append(node.name)
+        try:
+            self.generic_visit(node)
+        finally:
+            self.func_stack.pop()
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self.definitions[node.name].append(
+            SymbolLocation(
+                file=self.rel_path,
+                line=node.lineno,
+                kind=SymbolKind.CLASS.value,
+            )
+        )
+        self.generic_visit(node)
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            self.imports[self.rel_path].add(alias.name)
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if node.module:
+            self.imports[self.rel_path].add(node.module)
+        self.generic_visit(node)
+
+    def visit_Name(self, node: ast.Name) -> None:
+        if isinstance(node.ctx, ast.Load):
+            self._record_usage(node.id, node.lineno)
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        if isinstance(node.ctx, ast.Load):
+            self._record_usage(node.attr, node.lineno)
+        self.generic_visit(node)
+
+
 class CodeGraph:
     """Builds an AST symbol dependency graph across a codebase with symlink & boundary protection."""
 
@@ -100,7 +184,7 @@ class CodeGraph:
 
         visited_inodes: set[int] = set()
 
-        for py_file in self.root_dir.rglob("*.py"):
+        for py_file in sorted(self.root_dir.rglob("*.py")):
             try:
                 rel = py_file.resolve().relative_to(self.root_dir)
             except ValueError:
@@ -124,33 +208,14 @@ class CodeGraph:
                 content = py_file.read_text(encoding="utf-8", errors="ignore")
                 tree = ast.parse(content, filename=str(py_file))
                 self.parsed_files += 1
-
-                current_func: str | None = None
-
-                for node in ast.walk(tree):
-                    if isinstance(
-                        node,
-                        (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
-                    ):
-                        self.definitions[node.name].append(
-                            SymbolLocation(
-                                file=rel_path,
-                                line=node.lineno,
-                                kind=type(node).__name__,
-                            )
-                        )
-                        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                            current_func = node.name
-                    elif isinstance(node, ast.Import):
-                        for alias in node.names:
-                            self.imports[rel_path].add(alias.name)
-                    elif isinstance(node, ast.ImportFrom):
-                        if node.module:
-                            self.imports[rel_path].add(node.module)
-                    elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
-                        self.usages[node.id].append(SymbolUsage(file=rel_path, line=node.lineno))
-                        if current_func and node.id != current_func:
-                            self.callers[node.id].add(current_func)
+                visitor = _GraphVisitor(
+                    rel_path=rel_path,
+                    definitions=self.definitions,
+                    usages=self.usages,
+                    imports=self.imports,
+                    callers=self.callers,
+                )
+                visitor.visit(tree)
             except (SyntaxError, ValueError, OSError):
                 continue
         return self

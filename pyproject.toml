@@ -10,7 +10,8 @@ readme = "README.md"
 authors = [
   { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" }
 ]
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 keywords = [
   "ai-agents",
@@ -24,7 +25,6 @@ keywords = [
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
@@ -41,6 +41,7 @@ dev = [
   "pytest-cov>=4.0.0",
   "ruff>=0.1.0",
   "mypy>=1.0.0",
+  "hypothesis>=6.0.0",
   "pre-commit>=3.0.0"
 ]
 
@@ -49,7 +50,7 @@ code-graph = "code_graph.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/skupriienko/code-graph"
-Repository = "https://github.com/skupriienko/code-graph.git"
+Repository = "https://github.com/skupriienko/code-graph"
 Issues = "https://github.com/skupriienko/code-graph/issues"
 
 [tool.setuptools.packages.find]
@@ -60,8 +61,19 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"
-addopts = "-ra -q --strict-markers"
 testpaths = ["tests"]
+addopts = "-W error"
+pythonpath = ["src"]
+markers = [
+  "fuzz_long: long-running atheris fuzzing"
+]
+
+[tool.mutmut]
+paths_to_mutate = ["src/code_graph/"]
+tests_dir = ["tests/"]
+also_copy = ["pyproject.toml", "README.md", "LICENSE", "examples/"]
+pytest_add_cli_args = ["-p", "no:randomly", "-p", "no:cacheprovider"]
+pytest_add_cli_args_test_selection = ["-m", "not fuzz_long"]
 
 [tool.ruff]
 line-length = 100

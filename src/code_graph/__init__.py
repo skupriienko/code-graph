@@ -1,3 +1,20 @@
-"""Package code_graph."""
+"""code_graph — AST Blast Radius & Dependency Impact Analyzer."""
 
-__version__ = "1.0.0"
+from code_graph.graph import (
+    CodeGraph,
+    ImpactResult,
+    SymbolKind,
+    SymbolLocation,
+    SymbolUsage,
+)
+
+__version__ = "1.1.0"
+
+__all__ = [
+    "CodeGraph",
+    "ImpactResult",
+    "SymbolKind",
+    "SymbolLocation",
+    "SymbolUsage",
+    "__version__",
+]
