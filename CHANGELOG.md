@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with secondary CalVer release tracking (`YYYY.MM.DD.N`).
 
+## [1.1.1] - 2026-12-08
+
+### Added
+- Technical specification in `docs/spec.md` covering Python API, CLI, CSR Rust core, and boundary invariants.
+
+### Changed
+- Updated `pyproject.toml` metadata, `README.md` architecture reference and maintainer section, and synchronized `1.1.1` across Python and Rust manifests.
+
 ## [1.1.0] - 2026-11-03 (CalVer: 2026.11.03.1)
 
 ### Changed

@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "code-graph"
-version = "1.1.0"
-description = "AST Blast Radius & Dependency Impact Analyzer for AI Agents & Developers"
+version = "1.1.1"
+description = "Prevents blind multi-file regressions by computing lexical-scope Python AST blast-radius and direct-caller impact reports in milliseconds, with symlink boundary protection and a pure-safe Rust scanner."
 readme = "README.md"
 authors = [
+  { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" }
+]
+maintainers = [
   { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" }
 ]
 license = "MIT"

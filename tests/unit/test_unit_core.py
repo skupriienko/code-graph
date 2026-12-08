@@ -15,7 +15,7 @@ from code_graph import (
 
 
 def test_public_exports_and_version() -> None:
-    assert __version__ == "1.1.0"
+    assert __version__ == "1.1.1"
     assert SymbolKind.FUNCTION == "FunctionDef"
     loc = SymbolLocation(file="a.py", line=1, kind="FunctionDef")
     assert loc.to_dict()["type"] == "FunctionDef"

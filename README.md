@@ -1,17 +1,16 @@
 # code-graph
 
+[![Version](https://img.shields.io/badge/version-1.1.1-blue.svg)](https://github.com/skupriienko/code-graph/releases/tag/v1.1.1)
 [![CI](https://github.com/skupriienko/code-graph/actions/workflows/ci.yml/badge.svg)](https://github.com/skupriienko/code-graph/actions)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Before editing a shared Python function or method, you need to know every file and caller it touches. `code-graph` builds a lexical-scope AST dependency graph with symlink boundary protection and an optional pure-safe Rust scanner, returning deterministic blast-radius reports in milliseconds.
-
----
+Editing a shared Python function or method without knowing its callers causes silent regressions across modules. `code-graph` builds a lexical-scope AST dependency graph with symlink boundary protection and an optional pure-safe Rust CSR scanner, returning deterministic blast-radius reports in milliseconds.
 
 ## Installation
 
 ```bash
-pip install -e .
+pip install -e . --no-build-isolation --no-deps
 ```
 
 Optional Rust acceleration (`code-graph-rs` binary):
@@ -19,8 +18,6 @@ Optional Rust acceleration (`code-graph-rs` binary):
 ```bash
 cargo build --release --manifest-path rust/Cargo.toml
 ```
-
----
 
 ## Quickstart
 
@@ -32,14 +29,15 @@ report: ImpactResult = graph.impact("handle_request")
 print(report.affected_files_count, report.direct_callers)
 ```
 
-CLI:
+CLI and runnable examples:
 
 ```bash
 code-graph impact handle_request --root ./src --json
 code-graph summary --root ./src
+python examples/01_quickstart.py
+python examples/02_real_world_pipeline.py
+python examples/03_edge_cases_and_benchmark.py
 ```
-
----
 
 ## CLI & API Reference
 
@@ -52,7 +50,12 @@ code-graph summary --root ./src
 | `code-graph impact` | `<symbol> [--root DIR] [--json]` | CLI blast-radius query |
 | `code-graph summary` | `[--root DIR]` | CLI repository metrics |
 
----
+## Technical Architecture & Specialist Reference
+
+- **Spec & Architecture:** See [docs/spec.md](docs/spec.md) and [docs/ARCHITECTURE_AND_RATIONALE.md](docs/ARCHITECTURE_AND_RATIONALE.md).
+- **Lexical Scope Stack:** Uses recursive `ast.NodeVisitor` with an explicit `func_stack` instead of `ast.walk()` BFS order so calls inside nested or sequential functions map to their true enclosing scope.
+- **Boundary & Inode Defense:** Verifies `relative_to(root_dir)` on resolved paths and tracks `st_ino` to block escaping or cyclic symlinks.
+- **Rust Core (`code-graph-rs`):** `#![forbid(unsafe_code)]`, zero external crates, indentation-stack Python scanner, and Compressed Sparse Row (`CsrGraph`) index with 1:1 pure-Python fallback.
 
 ## When NOT to Use
 
@@ -60,13 +63,16 @@ code-graph summary --root ./src
 - **Cross-language repositories:** Only Python (`.py`) sources are indexed; use language-specific LSPs for TypeScript, Go, or Rust call graphs.
 - **Full type-resolved call graphs:** `code-graph` matches symbol and attribute names lexically without type inference; use `mypy` or a type-aware IDE if overloaded method names collide across unrelated classes.
 
----
-
 ## Documentation & Examples
 
+- [Technical Specification](docs/spec.md)
 - [Architecture & Rationale](docs/ARCHITECTURE_AND_RATIONALE.md)
 - [Usage & Examples](docs/USAGE_AND_EXAMPLES.md)
 - [Runnable Examples](examples/README.md)
+
+## Maintainer
+
+Serhii Kupriienko (@skupriienko) — https://github.com/skupriienko · https://skupriienko.github.io/
 
 ## License
 
