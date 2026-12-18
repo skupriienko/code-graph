@@ -17,7 +17,16 @@ def test_cli_impact_and_summary(tmp_path: Path) -> None:
     )
 
     proc = subprocess.run(
-        [sys.executable, "-m", "code_graph.cli", "impact", "alpha", "--root", str(tmp_path), "--json"],
+        [
+            sys.executable,
+            "-m",
+            "code_graph.cli",
+            "impact",
+            "alpha",
+            "--root",
+            str(tmp_path),
+            "--json",
+        ],
         capture_output=True,
         text=True,
         check=True,

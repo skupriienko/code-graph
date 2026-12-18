@@ -65,5 +65,7 @@ class CodeGraphStateMachine(RuleBasedStateMachine):
         self._tmp.cleanup()
 
 
-CodeGraphStateMachine.TestCase.settings = settings(max_examples=5, stateful_step_count=5, deadline=None)
+CodeGraphStateMachine.TestCase.settings = settings(
+    max_examples=5, stateful_step_count=5, deadline=None
+)
 TestCodeGraphStateful = CodeGraphStateMachine.TestCase

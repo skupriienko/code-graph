@@ -17,7 +17,9 @@ def main() -> None:
         )
         graph = CodeGraph(root).build()
         res = graph.impact("compute")
-        print(f"Symbol: {res.symbol}, affected files: {res.affected_files}, callers: {res.direct_callers}")
+        print(
+            f"Symbol: {res.symbol}, affected files: {res.affected_files}, callers: {res.direct_callers}"
+        )
 
 
 if __name__ == "__main__":

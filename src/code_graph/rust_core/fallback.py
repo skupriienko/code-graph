@@ -16,9 +16,7 @@ def scan_python_source_py(rel_path: str, source: str) -> dict[str, Any]:
     class _Visitor(ast.NodeVisitor):
         def _record(self, name: str, lineno: int) -> None:
             caller = func_stack[-1] if func_stack and func_stack[-1] != name else None
-            references.append(
-                {"name": name, "file": rel_path, "line": lineno, "caller": caller}
-            )
+            references.append({"name": name, "file": rel_path, "line": lineno, "caller": caller})
 
         def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
             definitions.append(

@@ -19,8 +19,8 @@ def main() -> None:
 
     print(
         f"Rust available: {is_rust_available()} | "
-        f"py_defs={len(py_res['definitions'])} ({t_py*1000:.2f}ms) | "
-        f"rs_defs={len(rs_res['definitions'])} ({t_rs*1000:.2f}ms)"
+        f"py_defs={len(py_res['definitions'])} ({t_py * 1000:.2f}ms) | "
+        f"rs_defs={len(rs_res['definitions'])} ({t_rs * 1000:.2f}ms)"
     )
 
 
