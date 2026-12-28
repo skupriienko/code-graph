@@ -7,9 +7,9 @@
 
 **`code-graph`** is a deterministic, zero-runtime-dependency Python 3.10+ package with reader-first documentation, strict verification contracts, and Pure Safe Rust (`#![forbid(unsafe_code)]`) acceleration where applicable.
 
-## The Problem — Editing a shared Python function or method without knowing its callers causes silent regressions across modules. `code-graph` builds a lexical-scope AST dependency graph with symlink boundary protection and an optional pure-safe Rust CSR scanner, returning deterministic blast-radius reports in milliseconds.
+## The Problem
 
-See [Architecture](docs/ARCHITECTURE.md) and [Competitive Research](docs/COMPETITIVE_RESEARCH.md) for details.
+Editing a shared Python function or method without knowing its callers causes silent regressions across modules. `code-graph` builds a lexical-scope AST dependency graph with symlink boundary protection and an optional pure-safe Rust CSR scanner, returning deterministic blast-radius reports in milliseconds.
 
 ## Installation
 
@@ -63,15 +63,16 @@ python examples/03_edge_cases_and_benchmark.py
 
 ## Competitive Comparison Matrix
 
-| Capability | `code-graph` | Heavy Framework | Manual Scripts |
-| :--- | :--- | :--- | :--- |
-| Runtime dependencies | `0` (pure stdlib) | Heavy transitive tree | Ad-hoc |
-| Determinism & repeatability | Deterministic / reproducible | Nondeterministic / config-heavy | Fragile |
-| Safety & validation | Strict contracts + fallback | Partial | None |
-| Native acceleration | Optional `#![forbid(unsafe_code)]` Rust | Rarely | None |
-| Documentation standard | Reader-first (`ARCHITECTURE` + `COMPETITIVE_RESEARCH`) | Varies | Minimal |
+| Capability | `code-graph` | Tree-sitter | Sourcegraph / SCIP | Joern (CPG) | CodeQL | Semgrep |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Primary job | Python blast-radius & callers | Incremental CST parsing | Multi-lang symbol index | Security CPG queries | Taint & vulnerability DB | AST pattern linting |
+| Symlink / inode boundary guard | Built-in (`st_ino` + `relative_to`) | N/A | Indexer-dependent | N/A | N/A | Ignore rules |
+| Runtime dependencies | `0` (pure stdlib) | C/Rust bindings | Docker / Protobuf | JVM + Scala | Closed CLI + DB | OCaml/Python binary |
+| Compressed Sparse Row (CSR) Rust | Optional (`code-graph-rs`) | Native C | Go/Rust indexers | No | No | No |
+| Lexical-scope `func_stack` | Built-in (`graph.py`) | Manual query | Compiler-accurate | Full CFG/PDG | Full relational | Pattern-level |
+| Multi-language support | Python only (`.py`) | 40+ languages | 10+ languages | Many | 10+ languages | 30+ languages |
 
-See [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full details and verified citations.
+See [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full comparison against Tree-sitter, Sourcegraph/SCIP, Joern, CodeQL, Semgrep, and Aider Repo Map.
 
 ## When NOT to Use
 

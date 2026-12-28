@@ -1,99 +1,115 @@
 # code-graph — Architecture
 
-`code-graph` builds a deterministic lexical-scope AST dependency graph for Python (`.py`) repositories with symlink boundary protection and an optional pure-safe Rust CSR scanner.
+## 1. Architectural Overview
 
-## System Topology
+`code-graph` (`v1.1.2`) is a zero-runtime-dependency Python 3.10+ blast-radius and direct-caller impact analyzer for Python codebases. It builds a lexical-scope Abstract Syntax Tree (AST) dependency graph with strict symlink-boundary and inode-cycle defenses (`src/code_graph/graph.py`), paired with an optional zero-crate Pure Safe Rust (`#![forbid(unsafe_code)]`) indentation-stack scanner and Compressed Sparse Row (`CsrGraph`) index (`code-graph-rs`).
 
-```text
-root_dir (*.py)
-  -> Symlink & Inode Guard (relative_to(root_dir) + st_ino cycle tracking)
-  -> Dual Scanner Backend:
-       - Python: recursive ast.NodeVisitor with explicit func_stack
-       - Rust (code-graph-rs): #![forbid(unsafe_code)], zero external crates, CsrGraph index
-  -> ImpactResult / blast_radius() / file_summary()
-  -> CLI (`code-graph impact` / `code-graph summary`)
-```
+Unlike heavyweight security analysis suites or multi-container code-search platforms, `code-graph` indexes a local `.py` directory in milliseconds with zero external dependencies and returns typed `ImpactResult` objects or JSON blast-radius reports.
 
-## Key Design Decisions
-
-1. **Explicit `func_stack` over `ast.walk()`:** Ensures calls inside nested or sequential functions map to their true enclosing lexical scope instead of BFS visitation order.
-2. **Symlink & Inode Defense:** Verifies `relative_to(root_dir)` on resolved paths and tracks `st_ino` to prevent escaping or cyclic symlink traversal.
-3. **Pure-Safe Rust Acceleration with 1:1 Fallback:** `code-graph-rs` compiles with `#![forbid(unsafe_code)]` and zero external crates using a Compressed Sparse Row (`CsrGraph`) index, falling back identically to pure Python when the binary is absent.
-
-## Failure Modes & Mitigations (FMEA)
-
-| Failure Mode | Impact | Mitigation |
-| :--- | :--- | :--- |
-| Escaping or cyclic symlinks | Infinite loop or out-of-root read | `relative_to(root_dir)` check + `st_ino` visited set |
-| Nested/sequential function misattribution | Wrong caller reported in blast radius | Recursive `ast.NodeVisitor` with explicit `func_stack` |
-| Rust worker unavailable | Runtime error | Automatic 1:1 pure-Python fallback |
-| Dynamic `eval`/`getattr` dispatch | Unresolved runtime edges | Documented in `When NOT to Use` |
-
-See also: [spec.md](spec.md), [ARCHITECTURE_AND_RATIONALE.md](ARCHITECTURE_AND_RATIONALE.md), and [COMPETITIVE_RESEARCH.md](COMPETITIVE_RESEARCH.md).
-
-# Architecture: code-graph
-
-This document defines the dual-plane architecture, data flow, parity contract, operational invariants, and AIAG-VDA Failure Mode and Effects Analysis (FMEA) for `code-graph`.
-
-## 1. System Overview
-
-`code-graph` separates deterministic control-plane orchestration (zero-runtime-dependency Python `>=3.10`) from optional hot-path data-plane execution (Pure Safe Rust `#![forbid(unsafe_code)]` with exact pure-Python fallback).
-
-## 2. End-to-End Pipeline
+## 2. Dual-Plane Pipeline Diagram
 
 ```text
-  Caller (CLI / Python API / Stdio MCP)
-                 |
-                 v
-  [Stage 1] Input Validation & Canonical Normalization
-                 |     - Strict type/schema validation
-                 |     - Control-byte & path-traversal guards
-                 v
-  [Stage 2] Deterministic Core Engine
-                 |---> Optional Pure Safe Rust Worker (#![forbid(unsafe_code)])
-                 |---> Pure-Python Reference Fallback (1:1 parity)
-                 v
-  [Stage 3] Structured Output & Verification Receipt
-                 |     - Deterministic JSON ordering
-                 |     - Reproducible exit codes (0 pass / non-zero fail)
-                 v
-  Downstream CI/CD Gate, Agent Harness, or Operator
++-----------------------------------------------------------------------------+
+|                         CONTROL PLANE (Python 3.10+)                        |
+|                                                                             |
+|  Target Python Root Directory (--root ./src)                                |
+|                                     |                                       |
+|                                     v                                       |
+|  [graph.py]  Boundary & Inode Defense                                       |
+|              - Resolve symlinks & verify relative_to(root_dir)              |
+|              - Track st_ino set to reject cyclic symlink loops              |
+|                                     |                                       |
+|         +---------------------------+---------------------------+           |
+|         v                                                       v           |
+|  [graph.py]  Recursive ast.NodeVisitor               [rust_core /           |
+|  - Explicit func_stack (lexical scope)                code-graph-rs]        |
+|  - Avoids ast.walk() BFS scope loss                  Indentation-stack      |
+|  - Collects defs, usages, direct callers             Python scanner +       |
+|                                                      CsrGraph index         |
+|                                                      (#![forbid(unsafe)])   |
+|         |                                                       |           |
+|         +---------------------------+---------------------------+           |
+|                                     v                                       |
+|  ImpactResult dataclass: definitions, usages, affected_files_count,         |
+|                          direct_callers, blast_radius() dict                |
+|                                     |                                       |
+|                                     v                                       |
+|  [cli.py]  `code-graph impact <symbol> --root DIR --json`                   |
+|            `code-graph summary --root DIR`                                  |
++-----------------------------------------------------------------------------+
 ```
 
-## 3. Dual-Plane Parity Contract
+## 3. Source Module Map (`src/code_graph/`)
 
-1. **Zero mandatory runtime dependencies:** `pyproject.toml` keeps `dependencies = []` on the Python control plane.
-2. **Bit-for-bit fallback parity:** Whenever a Rust worker binary is absent or disabled, the pure-Python fallback returns semantically identical results for shared golden fixtures.
-3. **Fail-closed safety:** Invalid inputs, malformed payloads, or out-of-range parameters raise explicit typed errors or return non-zero exit codes rather than silently degrading.
-
-## 4. Verification Pyramid
-
-| Tier | Scope | Guarantee |
+| Module | Primary Responsibility | Key Contracts / Guarantees |
 | :--- | :--- | :--- |
-| Unit | Core functions, parsers, validators | Deterministic edge-case correctness |
-| Integration | CLI, API, MCP, and fallback paths | End-to-end contract parity |
-| Property | Randomized valid/invalid inputs | Idempotence & invariant preservation |
-| Security / Fuzz | Malformed / hostile inputs | Zero unhandled crashes or injections |
-| Documentation | `README.md` + `docs/*.md` | Reader-first accuracy & zero drift |
+| `__init__.py` | Public SDK exports (`CodeGraph`, `ImpactResult`) | Typed (`py.typed`), zero runtime dependencies |
+| `graph.py` | `CodeGraph(root_dir)`, `.build()`, `.impact()`, `.blast_radius()`, `.file_summary()` | Lexical `func_stack`, `relative_to(root_dir)`, `st_ino` cycle guard |
+| `rust_core/` | Bridge & fallback parity for `code-graph-rs` | Zero `unsafe` crates; Compressed Sparse Row (`CsrGraph`) index |
+| `cli.py` | Command-line entrypoint (`code-graph`) | `impact <symbol> [--root DIR] [--json]` and `summary [--root DIR]` |
 
-## 5. AIAG-VDA Failure Mode & Effects Analysis (FMEA)
+## 4. Why Lexical `func_stack` Instead of `ast.walk()`
 
-| Failure Mode | Potential Effect | Root Cause | Severity | Mitigation | Verification |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Malformed input payload | Incorrect verdict or crash | Missing boundary check | High | Strict schema & type validation | Unit + fuzz tests |
-| Rust/Python plane drift | Divergent outputs | Unsynced edit in one plane | High | Shared golden-fixture parity tests | CI parity gate |
-| Worker binary missing | Slightly higher latency | Release crate not built | Low | Automatic pure-Python fallback | Fallback test |
-| Unbounded input size | Memory/CPU exhaustion | No ceiling on input | High | Explicit size limits & timeouts | Stress/edge test |
-| Non-deterministic ordering | Flaky CI receipts | Unsorted dicts/sets | Medium | Canonical sorted-key serialization | Property test |
-| Doc/API drift | Operator misuse | Undocumented flag change | Medium | Automated doc quality audit | `audit_doc_quality.py` |
+Python's standard `ast.walk()` traverses nodes in breadth-first order, discarding parent-child scope boundaries. That causes calls inside nested or sequential functions to be attributed to the wrong enclosing function. `code-graph` uses a recursive `ast.NodeVisitor` maintaining an explicit `func_stack` so every call edge maps deterministically to its true lexical enclosing scope.
 
-## 6. Operational Constraints
+## 5. Boundary & Inode Security Defense
 
-- Local-first, offline-safe execution with no mandatory external SaaS calls.
-- Explicit exit codes and JSON output modes for CI/CD integration.
-- No `unsafe` Rust blocks and no hidden global mutable state.
+Repositories may contain malicious, broken, or cyclic symlinks pointing outside the target directory. During discovery, `graph.py`:
 
-## 7. Related Documentation
+1. Resolves each candidate path and verifies `resolved.relative_to(root_dir)` so traversal cannot escape the workspace boundary.
+2. Tracks visited inode numbers (`st_ino`) to terminate safely on directory symlink cycles without infinite recursion.
 
-- [README](../README.md)
-- [Competitive Research](COMPETITIVE_RESEARCH.md)
+## 6. Core Design Invariants
+
+1. **Zero Runtime Dependencies**: `pyproject.toml` declares `dependencies = []` (pure Python 3.10+ stdlib).
+2. **Strict Type Safety**: `mypy --strict` configured across `src/code_graph`.
+3. **1:1 Rust/Python Parity**: Optional `code-graph-rs` uses zero external crates and `#![forbid(unsafe_code)]`, with exact pure-Python fallback.
+4. **Mutation-Tested Graph Core**: `pyproject.toml` configures `mutmut` across `src/code_graph/`.
+5. **Deterministic Reports**: `impact()` and `blast_radius()` emit reproducible, sorted JSON-serializable results.
+
+## 7. AIAG-VDA FMEA (Failure Mode and Effects Analysis)
+
+| ID | Failure Mode | Potential Effect | S | O | D | RPN | Mitigation & Control |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| F1 | Escaping symlink outside `--root` | Arbitrary host `.py` files indexed | 8 | 2 | 1 | 16 | `resolved.relative_to(root_dir)` boundary check in `graph.py` |
+| F2 | Cyclic directory symlink | Infinite traversal / stack overflow | 7 | 2 | 1 | 14 | `st_ino` visited-inode cycle guard |
+| F3 | `ast.walk()` BFS scope confusion | Wrong `direct_callers` attribution | 7 | 3 | 1 | 21 | Recursive `ast.NodeVisitor` with explicit `func_stack` |
+| F4 | Dynamic `eval`/`getattr` dispatch | Missed runtime-computed caller edge | 5 | 4 | 3 | 60 | Documented explicitly under `When NOT to Use` |
+| F5 | Overloaded method name collision | Extra lexical matches across classes | 4 | 3 | 2 | 24 | Documented lexical-matching scope; recommend `mypy`/LSP for types |
+| F6 | `code-graph-rs` binary absent | Native CSR acceleration unavailable | 3 | 4 | 1 | 12 | Automatic pure-Python AST fallback |
+
+## 8. Verification & Quality Gates
+
+- **Rust Build (Optional)**: `cargo build --release --manifest-path rust/Cargo.toml`
+- **Python Test Suite**: `pytest -W error` (with Hypothesis property tests and `pytest-cov`)
+- **Lint & Strict Typing**: `ruff check` and `mypy --strict`
+- **Runnable Examples**: `examples/01_quickstart.py`, `examples/02_real_world_pipeline.py`, `examples/03_edge_cases_and_benchmark.py`
+- **Related Specifications**: `docs/spec.md`, `docs/ARCHITECTURE_AND_RATIONALE.md`, `docs/USAGE_AND_EXAMPLES.md`, `docs/COMPETITIVE_RESEARCH.md`
+
+## 9. Scope Boundaries
+
+`code-graph` is intentionally scoped to **lexical Python (`.py`) blast-radius and direct-caller analysis**. It does not attempt to replace full-compiler type-resolved call graphs, multi-language SCIP indexers, or deep taint-tracking security engines.
+
+## 10. Example Output Contract (`ImpactResult`)
+
+When querying `graph.impact("handle_request")` or `code-graph impact handle_request --root ./src --json`, the returned structure stays deterministic and JSON-serializable:
+
+- **`symbol`**: Queried function, method, or class identifier.
+- **`definitions`**: File paths and line numbers where the symbol is defined.
+- **`usages`**: Lexical reference sites collected via recursive `ast.NodeVisitor`.
+- **`direct_callers`**: Enclosing function/method names resolved via `func_stack`.
+- **`affected_files_count`**: Distinct `.py` files impacted by changing the symbol.
+
+## 11. Operational Notes & CI Integration
+
+- **Pre-Refactor Guard**: Run `code-graph impact <symbol> --root ./src --json` before renaming shared helpers or changing function signatures.
+- **Repository Metrics**: Run `code-graph summary --root ./src` to track total indexed `.py` files and symbol counts in CI.
+- **Optional Native Build**: Compile `rust/Cargo.toml` with `cargo build --release` when indexing larger Python monorepos; the pure-Python path remains zero-setup and bit-compatible.
+- **Zero Side Effects**: All indexing and query commands are strictly read-only against `--root`.
+
+## 12. Performance & Footprint Characteristics
+
+- Pure-Python path requires **0** third-party packages and runs directly on Python 3.10+ stdlib (`ast`, `pathlib`, `json`, `dataclasses`).
+- Optional `code-graph-rs` binary uses **0** external Rust crates and `#![forbid(unsafe_code)]`, storing edges in a cache-friendly Compressed Sparse Row (`CsrGraph`) layout.
+
+*Verified for `code-graph` `v1.1.2` (`MIT`).*

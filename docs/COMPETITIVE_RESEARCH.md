@@ -1,91 +1,130 @@
-# Competitive Research: code-graph
+# code-graph — Competitive Research
 
-## 1. Executive Summary
+## Executive Summary
 
-`code-graph` fills a focused engineering niche: deterministic, local-first, zero-runtime-dependency execution with strict validation contracts, optional Pure Safe Rust (`#![forbid(unsafe_code)]`) acceleration, and reader-first documentation. Established ecosystems remain stronger for distributed cluster orchestration, hosted SaaS platforms, or heavy neural retrieval.
+Code intelligence and structural analysis tools fall into four distinct categories: **incremental multi-language parsers** (**Tree-sitter**), **precise cross-file indexers & code search** (**Sourcegraph / SCIP / Zoekt**), **agent context-mapping utilities** (**Aider Repo Map**), and **deep static analysis / security engines** (**Joern**, **CodeQL**, **Semgrep**).
 
-## 2. Key Research Findings
+`code-graph` (`v1.1.2`) occupies the lightweight, zero-dependency Python niche: fast, deterministic lexical-scope AST blast-radius and direct-caller impact queries with symlink boundary protection and an optional Pure Safe Rust `CsrGraph` scanner—requiring no JVM, no Docker, no database server, and no third-party Python packages.
 
-1. **Zero-dependency tooling reduces supply-chain drift and CI cold-start latency:** Modern developer tools such as `uv` and `ruff` demonstrate the adoption advantage of self-contained binaries and minimal Python dependency graphs.
-   - Sources: https://github.com/astral-sh/ruff, https://github.com/astral-sh/uv
-2. **Graph and multi-agent orchestrators carry heavy runtime footprints:** Frameworks like LangGraph, CrewAI, and AutoGen (in maintenance mode) prioritize runtime LLM loops and integrations rather than lightweight static verification or deterministic pre-flight gates.
-   - Sources: https://github.com/langchain-ai/langgraph, https://github.com/crewAIInc/crewAI, https://github.com/microsoft/autogen
-3. **Standardized Stdio MCP enables composable agent tooling:** Exposing deterministic tools over the Model Context Protocol (`python-sdk`) decouples verification engines from vendor-specific agent harnesses.
-   - Sources: https://github.com/modelcontextprotocol/python-sdk
-4. **Plugin microkernels and isolated cores outperform monoliths:** `pluggy` proves that small, typed extension points with strict contracts scale better than monolithic frameworks.
-   - Sources: https://github.com/pytest-dev/pluggy
-5. **Distributed execution belongs in dedicated schedulers:** Systems like Ray excel at multi-node worker scaling, fault tolerance, and cluster state, which single-process local gates intentionally avoid.
-   - Sources: https://github.com/ray-project/ray
+## Key Research Findings
 
-## 3. Competitor Profiles
+1. **Repository-Level Code Graphs Outperform Flat Vector RAG**: *RepoGraph* (ICLR 2025) demonstrated that maintaining repository-level structural code graphs substantially improves AI software engineering performance on SWE-bench and CrossCodeEval compared to flat chunk retrieval (https://arxiv.org/abs/2410.14684).
+2. **Graph-Integrated Models & Agentless Graph RAG Cut Token Waste**: Recent 2025 work such as *Code Graph Model (CGM)* shows that feeding structural graph context deterministically reduces iterative `grep` exploration and boosts open-weight models on SWE-bench Lite (https://arxiv.org/abs/2505.16901).
+3. **SCIP Superseded LSIF for Compiler-Accurate Code Intelligence**: Sourcegraph introduced **SCIP** (Protocol Buffers) to replace the verbose JSON-based **LSIF** format, enabling exact cross-file definition/reference lookup via unique symbol IDs (https://github.com/sourcegraph/scip).
+4. **Tree-sitter Enables Incremental Multi-Language Parsing**: Built by GitHub, **Tree-sitter** constructs concrete syntax trees across 40+ languages without requiring a full compiler environment, serving as the parsing foundation for **Aider** and most modern code-graph tools (https://tree-sitter.github.io/tree-sitter/).
+5. **Code Property Graphs (CPGs) Dominate Deep Security Auditing**: **Joern** unifies ASTs, control flow graphs (CFGs), and program dependence graphs (PDGs) for taint tracking and vulnerability research, though with much higher JVM/Scala operational overhead than a lightweight blast-radius tool (https://joern.io/).
+6. **Filesystem Boundary Safety Matters for Agentic Indexing**: Automated indexing tools invoked by AI agents inside arbitrary workspaces must guard against escaping and cyclic symlinks—a core design invariant enforced in `code-graph` via `relative_to(root_dir)` and `st_ino` tracking.
 
-### 3.1 Heavy Multi-Agent Frameworks (LangGraph, CrewAI, AutoGen)
+## Competitor Profiles
 
-- **Strengths:** Rich LLM provider connectors, checkpointing, and runtime orchestration loops.
-- **Limitations:** Heavy transitive dependency trees and non-deterministic runtime behavior; less suited for zero-dependency offline CI gates.
-- **Sources:** https://github.com/langchain-ai/langgraph, https://github.com/crewAIInc/crewAI, https://github.com/microsoft/autogen
+### 1. Tree-sitter
+- **Category**: Incremental multi-language concrete syntax tree parser (https://tree-sitter.github.io/tree-sitter/).
+- **Strengths**: Supports 40+ languages, fault-tolerant incremental parsing for editors, fast native C/Rust core.
+- **Limitations**: Low-level parsing library—it does not ship a ready-made Python blast-radius CLI, symlink boundary guard, or `ImpactResult` caller report out of the box.
 
-### 3.2 Distributed Execution Engines (Ray)
+### 2. Sourcegraph / SCIP / Zoekt
+- **Category**: Enterprise code search & precise code intelligence protocol (https://github.com/sourcegraph/scip).
+- **Strengths**: Exact compiler-backed symbol resolution (`scip-python`, `scip-typescript`, etc.), blazing-fast regex search via **Zoekt**, scales to massive multi-repo organizations.
+- **Limitations**: Heavy operational footprint (Protobuf indexers, optional search services) compared to running `code-graph impact` on a local directory with zero setup.
 
-- **Strengths:** Horizontal scaling across multi-node clusters and GPU scheduling.
-- **Limitations:** Excessive operational overhead for local single-process deterministic validation.
-- **Sources:** https://github.com/ray-project/ray
+### 3. Aider Repo Map
+- **Category**: Integrated terminal-agent repository map generator (https://aider.chat/docs/repomap.html).
+- **Strengths**: Zero-config PageRank-ranked signature map injected directly into LLM prompts using Tree-sitter.
+- **Limitations**: Designed as an internal prompt-packing component for Aider rather than a standalone `ImpactResult` / `blast_radius()` library and CLI.
 
-### 3.3 Minimalist Rust/Python Tooling (Ruff, uv)
+### 4. Joern
+- **Category**: Open-source Code Property Graph (CPG) security analysis platform (https://joern.io/).
+- **Strengths**: Combines AST, CFG, and PDG for deep inter-procedural taint analysis and vulnerability discovery across multiple languages.
+- **Limitations**: Heavy JVM/Scala footprint and steeper query language learning curve; overkill for fast Python direct-caller impact checks.
 
-- **Strengths:** Fast cold start, predictable exit codes, and clean local developer experience.
-- **Alignment:** `code-graph` follows the same reader-first, deterministic, local-first design philosophy.
-- **Sources:** https://github.com/astral-sh/ruff, https://github.com/astral-sh/uv
+### 5. CodeQL (GitHub)
+- **Category**: Relational static analysis & security vulnerability engine (https://codeql.github.com/).
+- **Strengths**: Treats code as a queryable relational database with industry-leading security query packs for CI/CD.
+- **Limitations**: Closed-source CLI, slow database creation on large repos, designed for security scanning rather than sub-second interactive caller lookup.
 
-## 4. Multi-Dimensional Comparison Matrix
+### 6. Semgrep
+- **Category**: Fast structural AST pattern-matching linter (https://semgrep.dev/).
+- **Strengths**: Ergonomic rule syntax across 30+ languages, fast CI execution for security and style guardrails.
+- **Limitations**: Pattern-matching linter rather than a persistent dependency/caller graph returning transitive `affected_files_count`.
 
-| Dimension | `code-graph` | LangGraph / CrewAI | Ray | Manual Scripts |
-| :--- | :--- | :--- | :--- | :--- |
-| Runtime dependencies | `0` (pure stdlib) | Heavy | Heavy cluster | Ad-hoc |
-| Determinism | Deterministic | Varies (LLM-backed) | Distributed | Fragile |
-| Local offline CI gate | Native | Heavyweight | Overkill | Error-prone |
-| Memory safety / Rust | Optional `#![forbid(unsafe_code)]` | Python-only core | C++/Python | None |
-| Fallback parity | 1:1 Python fallback | N/A | N/A | N/A |
-| Stdio MCP readiness | Built-in / scriptable | Separate adapter | Separate | None |
-| Supply-chain footprint | Minimal | Large | Very large | Unaudited |
-| Learning curve | Low (single CLI/API) | Moderate–High | High | High |
+## Multi-Dimensional Comparison Matrix
 
-## 5. When to Choose Competitors Instead
+| Dimension | `code-graph` | Tree-sitter | Sourcegraph / SCIP | Aider Repo Map | Joern (CPG) | CodeQL |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Primary Job** | Python blast-radius & callers | CST parsing lib | Multi-lang symbol index | Prompt context map | Security CPG queries | Security taint DB |
+| **Lexical Scope / Callers** | Built-in (`func_stack`) | Manual query | Compiler-exact | PageRank ranking | Full CFG/PDG | Full relational |
+| **Symlink / Inode Guard** | Built-in (`st_ino`) | N/A | Indexer-dependent | N/A | N/A | N/A |
+| **Runtime Dependencies** | `0` (pure stdlib) | C/Rust libs | Protobuf / Docker | Python + tree-sitter | JVM + Scala | Closed CLI + DB |
+| **Native Rust Accelerator** | Optional (`code-graph-rs`) | Native C | Go/Rust indexers | No | No | No |
+| **Multi-Language Support** | Python only (`.py`) | 40+ languages | 10+ languages | Many | Many | 10+ languages |
+| **Type-Resolved Calls** | No (lexical) | No | Yes (via indexer) | No | Partial | Yes |
+| **Taint / Security Queries** | No | No | No | No | Yes (gold std) | Yes (gold std) |
+| **Setup Time** | Instant (`pip install -e .`) | Build grammar | Minutes (index) | Built into Aider | Minutes (JVM) | Minutes (DB build) |
+| **License** | MIT | MIT | Apache-2.0 | Apache-2.0 | Apache-2.0 | Commercial / Free OSS |
 
-- Choose **LangGraph** or **CrewAI** when you need stateful runtime LLM loops, hosted tracing, or cloud model routing.
-- Choose **Ray** when workloads require multi-node distributed scheduling, object stores, or GPU clusters.
-- Choose **Ruff** / **uv** when you need general Python linting, formatting, or package environment management.
-- Choose custom shell scripts only for trivial one-off commands with no long-term contract or CI reuse.
+## Architectural Differentiators
 
-## 6. Verified Primary Sources
+- **Zero-Dependency Simplicity**: Runs instantly on Python 3.10+ stdlib alone—no JVM, no Docker, no C compiler required for the pure-Python path.
+- **Explicit Scope Precision**: Uses recursive `ast.NodeVisitor` + `func_stack` rather than `ast.walk()` BFS order so caller attribution stays accurate for nested and sequential functions.
+- **CSR Rust Acceleration**: Optional `code-graph-rs` uses zero external crates and a Compressed Sparse Row (`CsrGraph`) index for fast queries on larger Python trees.
+- **Defense-in-Depth Filesystem Traversal**: Enforces `relative_to(root_dir)` and `st_ino` cycle checks out of the box.
 
-- https://github.com/astral-sh/ruff
-- https://github.com/astral-sh/uv
-- https://github.com/langchain-ai/langgraph
-- https://github.com/crewAIInc/crewAI
-- https://github.com/microsoft/autogen
-- https://github.com/modelcontextprotocol/python-sdk
-- https://github.com/pytest-dev/pluggy
-- https://github.com/ray-project/ray
+## When Competitors Are Strictly Superior
 
-## 7. Evaluation Methodology & Scope Boundaries
+- Choose **Tree-sitter** when building a **custom multi-language parser or editor plugin** spanning 40+ languages.
+- Choose **Sourcegraph / SCIP / Zoekt** when you need **compiler-exact cross-file symbol resolution** and blazing regex search across polyglot monorepos.
+- Choose **Aider Repo Map** when you want an **automatic PageRank summary map** injected directly into an interactive coding agent's prompt.
+- Choose **Joern** or **CodeQL** when conducting **deep security vulnerability research, inter-procedural taint analysis, or CFG/PDG program slicing**.
+- Choose **Semgrep** when enforcing **custom pattern-based lint and security rules** across 30+ languages in CI.
 
-All comparisons in this document follow an honest engineering posture:
+## Evaluation Methodology
 
-1. **Primary-source grounding:** Only documented, verifiable architectural traits and official repository links are cited.
-2. **No fabricated benchmarks:** Latency and throughput numbers are reported only when reproduced on tagged local hardware.
-3. **Scope discipline:** Local, zero-dependency, deterministic tools are evaluated for pre-flight verification and CI/CD gating rather than distributed runtime hosting.
-4. **Re-evaluation trigger:** Revisit this matrix when major upstream releases alter runtime dependency footprints, MCP support, or safety guarantees.
+Each tool was evaluated on documented upstream capabilities for code indexing, caller/impact analysis, dependency footprint, security analysis, and multi-language reach. No synthetic latency benchmarks against external hosted services are claimed.
 
-## 8. Migration & Adoption Notes
+## Maintenance & Update Cadence
 
-- Start by running the package CLI in read-only or `--json` mode alongside existing CI checks.
-- Adopt the optional `#![forbid(unsafe_code)]` Rust worker only when profiling confirms hot-path acceleration is needed.
-- Keep the pure-Python fallback exercised in CI to guarantee zero-build portability.
-- Pair with established runtime orchestrators (LangGraph, CrewAI, Ray) when stateful LLM execution or multi-node scaling is required.
+- **Quarterly**: Re-verify upstream links and capabilities for Tree-sitter, Sourcegraph/SCIP, Aider, Joern, CodeQL, and Semgrep.
+- **Per Release**: Re-run `pytest -q --repos code-graph` alongside `pytest -W error`.
 
-## 9. Maintenance & Review Cadence
+## Sources & References
 
-- Review primary citations and competitor dependency footprints on each minor release.
-- Re-verify local benchmark claims whenever Python, Rust, or hardware environments change.
-- Keep honest boundary statements aligned with actual CLI/API/MCP capabilities.
+1. *RepoGraph: Enhancing AI Software Engineering with Repository-level Code Graph* (ICLR 2025, arXiv): https://arxiv.org/abs/2410.14684
+2. *Code Graph Model (CGM)* (arXiv): https://arxiv.org/abs/2505.16901
+3. SCIP Code Intelligence Protocol: https://github.com/sourcegraph/scip
+4. Tree-sitter Documentation: https://tree-sitter.github.io/tree-sitter/
+5. Aider Repo Map Documentation: https://aider.chat/docs/repomap.html
+6. Joern — The Bug Hunter's Workbench (CPG): https://joern.io/
+7. GitHub CodeQL: https://codeql.github.com/
+8. Semgrep: https://semgrep.dev/
+
+## Deep-Dive Trade-Offs: Lexical AST Graph vs. Heavy Indexers
+
+1. **Setup Friction vs. Type Precision**:
+   - **Sourcegraph / SCIP** and **CodeQL** achieve high semantic accuracy by invoking compiler-aware indexers or building full relational databases.
+   - That precision costs minutes of setup, external runtimes, and ongoing index maintenance.
+   - `code-graph` trades away cross-language and type-inferred resolution to give Python teams an **instant, zero-dependency** caller and blast-radius report in a single command.
+
+2. **Lexical Scope vs. Flat `grep`**:
+   - Raw `ripgrep` / `grep` finds string matches across comments, docstrings, and strings, and cannot attribute a call to its enclosing function.
+   - `code-graph`'s recursive `ast.NodeVisitor` with an explicit `func_stack` avoids both string noise and `ast.walk()` BFS scope confusion.
+
+3. **Security vs. Everyday Refactoring**:
+   - **Joern** (CPG) and **CodeQL** are built for deep vulnerability hunting, taint tracking, and CFG/PDG program slicing.
+   - `code-graph` is built for everyday Python refactoring safety and AI coding-agent pre-edit impact checks.
+
+## Summary Recommendation
+
+- Use **`code-graph`** when you need **fast, zero-dependency Python blast-radius and direct-caller reports** inside local dev loops, CI, or coding agents.
+- Pair it with **`mypy --strict`** when you need full static type checking across overloaded method names.
+- Upgrade to **Sourcegraph / SCIP / Zoekt** for polyglot monorepo search and compiler-exact navigation.
+- Use **Joern** or **CodeQL** when performing deep security audits and taint analysis.
+
+## Glossary
+
+- **AST (Abstract Syntax Tree)**: Tree representation of Python syntactic structure produced by `ast.parse`.
+- **CPG (Code Property Graph)**: Unified AST + CFG + PDG graph used by Joern for security queries.
+- **CSR (Compressed Sparse Row)**: Compact adjacency-array graph layout used by `code-graph-rs`.
+- **SCIP**: Sourcegraph's Protocol-Buffers code intelligence protocol superseding LSIF.
+- **`st_ino`**: POSIX inode identifier tracked by `code-graph` to prevent cyclic symlink loops.
+
+*Last verified against upstream documentation in 2026.*
