@@ -5,7 +5,11 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Editing a shared Python function or method without knowing its callers causes silent regressions across modules. `code-graph` builds a lexical-scope AST dependency graph with symlink boundary protection and an optional pure-safe Rust CSR scanner, returning deterministic blast-radius reports in milliseconds.
+**`code-graph`** is a deterministic, zero-runtime-dependency Python 3.10+ package with reader-first documentation, strict verification contracts, and Pure Safe Rust (`#![forbid(unsafe_code)]`) acceleration where applicable.
+
+## The Problem — Editing a shared Python function or method without knowing its callers causes silent regressions across modules. `code-graph` builds a lexical-scope AST dependency graph with symlink boundary protection and an optional pure-safe Rust CSR scanner, returning deterministic blast-radius reports in milliseconds.
+
+See [Architecture](docs/ARCHITECTURE.md) and [Competitive Research](docs/COMPETITIVE_RESEARCH.md) for details.
 
 ## Installation
 
@@ -57,6 +61,18 @@ python examples/03_edge_cases_and_benchmark.py
 - **Boundary & Inode Defense:** Verifies `relative_to(root_dir)` on resolved paths and tracks `st_ino` to block escaping or cyclic symlinks.
 - **Rust Core (`code-graph-rs`):** `#![forbid(unsafe_code)]`, zero external crates, indentation-stack Python scanner, and Compressed Sparse Row (`CsrGraph`) index with 1:1 pure-Python fallback.
 
+## Competitive Comparison Matrix
+
+| Capability | `code-graph` | Heavy Framework | Manual Scripts |
+| :--- | :--- | :--- | :--- |
+| Runtime dependencies | `0` (pure stdlib) | Heavy transitive tree | Ad-hoc |
+| Determinism & repeatability | Deterministic / reproducible | Nondeterministic / config-heavy | Fragile |
+| Safety & validation | Strict contracts + fallback | Partial | None |
+| Native acceleration | Optional `#![forbid(unsafe_code)]` Rust | Rarely | None |
+| Documentation standard | Reader-first (`ARCHITECTURE` + `COMPETITIVE_RESEARCH`) | Varies | Minimal |
+
+See [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full details and verified citations.
+
 ## When NOT to Use
 
 - **Dynamic metaprogramming or `eval`/`getattr` dispatch:** Static AST and indentation-stack scanning cannot resolve runtime-computed symbol names.
@@ -66,7 +82,9 @@ python examples/03_edge_cases_and_benchmark.py
 ## Documentation & Examples
 
 - [Technical Specification](docs/spec.md)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Architecture & Rationale](docs/ARCHITECTURE_AND_RATIONALE.md)
+- [Competitive Research](docs/COMPETITIVE_RESEARCH.md)
 - [Usage & Examples](docs/USAGE_AND_EXAMPLES.md)
 - [Runnable Examples](examples/README.md)
 
